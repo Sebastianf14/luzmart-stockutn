@@ -36,7 +36,9 @@ class CatalogoManager extends Component
     public function abrirCrear()
     {
         Gate::authorize('productos.gestionar');
-        $this->reset(['productoId', 'sku', 'codigo_barras', 'nombre', 'categoria_id', 'proveedor_id', 'costo_unitario', 'precio_venta']);
+        $this->reset(['productoId', 'codigo_barras', 'nombre', 'categoria_id', 'proveedor_id', 'costo_unitario', 'precio_venta']);
+        $siguienteNumero = (Producto::max('id') ?? 0) + 1;
+        $this->sku = 'SKU-' . str_pad((string) $siguienteNumero, 3, '0', STR_PAD_LEFT);
         $this->presentacion = 'Unidad';
         $this->stock_minimo = 5;
         $this->activo = true;
@@ -64,6 +66,11 @@ class CatalogoManager extends Component
     public function guardar()
     {
         Gate::authorize('productos.gestionar');
+
+        if (!$this->productoId && empty($this->sku)) {
+            $siguienteNumero = (Producto::max('id') ?? 0) + 1;
+            $this->sku = 'SKU-' . str_pad((string) $siguienteNumero, 3, '0', STR_PAD_LEFT);
+        }
 
         $rules = [
             'sku' => 'required|string|max:40|unique:productos,sku,' . $this->productoId,
@@ -120,7 +127,7 @@ class CatalogoManager extends Component
                     ->orWhere('codigo_barras', 'ilike', $term));
             })
             ->when($this->categoriaFiltro, fn ($q) => $q->where('categoria_id', $this->categoriaFiltro))
-            ->orderBy('sku')
+            ->orderBy('id', 'desc')
             ->paginate(12);
 
         return view('livewire.catalogo-manager', [

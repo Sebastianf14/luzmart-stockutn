@@ -97,7 +97,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                     <div>
                         <label class="block text-gray-700 font-medium">SKU *</label>
-                        <input type="text" wire:model="sku" class="mt-1 w-full border-gray-300 rounded-md">
+                        <input type="text" wire:model="sku" readonly class="mt-1 w-full border-gray-300 bg-gray-100 text-gray-600 rounded-md cursor-not-allowed">
                         @error('sku') <span class="text-red-600 text-xs">{{ $message }}</span> @enderror
                     </div>
                     <div>

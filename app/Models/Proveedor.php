@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -6,5 +7,20 @@ use Illuminate\Database\Eloquent\Model;
 class Proveedor extends Model
 {
     protected $table = 'proveedores';
-    protected $fillable = ['nombre', 'ruc', 'telefono', 'contacto', 'activo'];
+
+    protected $fillable = [
+        'nombre',
+        'ruc',
+        'contacto',
+        'telefono',
+        'celular',
+        'email',
+        'direccion',
+        'descripcion',
+        'activo',
+    ];
+
+    protected $casts = [
+        'activo' => 'boolean',
+    ];
 }
