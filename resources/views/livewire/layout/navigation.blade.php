@@ -19,7 +19,7 @@ new class extends Component
     <!-- Sidebar verde oscuro #066B21 -->
     <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
         style="background-color: #066B21;"
-        class="fixed inset-y-0 left-0 z-40 w-64 text-white flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-auto lg:min-h-screen shadow-xl">
+        class="fixed inset-y-0 left-0 z-40 w-64 text-white flex flex-col transition-transform duration-200 ease-in-out lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen shadow-xl">
 
         <!-- Marca superior LuzMart -->
         <div class="h-16 flex items-center gap-3 px-5 border-b border-green-900/60">
