@@ -28,6 +28,10 @@ Route::middleware(['auth'])->group(function () {
         ->middleware('can:usuarios.gestionar')
         ->name('usuarios');
 
+    Route::view('estadisticas', 'modulos.estadisticas')
+        ->middleware('can:precios.editar')
+        ->name('estadisticas');
+
     Route::view('compras', 'modulos.prototipo', [
         'titulo' => 'Compras a Proveedores',
         'descripcion' => 'Módulo identificado como prototipo en Etapa P. El ingreso de mercadería por lote y actualización de costo promedio opera en R1.',
@@ -39,18 +43,6 @@ Route::middleware(['auth'])->group(function () {
         'descripcion' => 'Módulo identificado como prototipo en Etapa P. La apertura única y arqueo conciliable operan en R1.',
         'detalle' => 'Controlará una única apertura física activa en Caluquí con múltiples vendedoras y separación entre efectivo y transferencias.',
     ])->middleware('can:caja.ver')->name('caja');
-
-    Route::view('retornables', 'modulos.prototipo', [
-        'titulo' => 'Control de Envases Retornables',
-        'descripcion' => 'Módulo identificado como prototipo en Etapa P. El control de jabas y envases vacíos pendientes opera en R1.',
-        'detalle' => 'Llevará el saldo de envases retornables entregados a clientes y devueltos a camiones repartidores.',
-    ])->middleware('can:inventario.ver')->name('retornables');
-
-    Route::view('reportes', 'modulos.prototipo', [
-        'titulo' => 'Reportes Gerenciales y Márgenes',
-        'descripcion' => 'Módulo identificado como prototipo en Etapa P. Los reportes exportables de rentabilidad y rotación operan en R1.',
-        'detalle' => 'Consolidará ventas por período, productos más vendidos, mermas y márgenes reales exclusivos para la Propietaria.',
-    ])->middleware('can:reportes.ver')->name('reportes');
 
     Route::view('auditoria', 'modulos.prototipo', [
         'titulo' => 'Bitácora de Auditoría',
