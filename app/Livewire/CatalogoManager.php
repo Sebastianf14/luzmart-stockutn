@@ -7,6 +7,7 @@ use App\Models\Existencia;
 use App\Models\Producto;
 use App\Models\Proveedor;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -28,6 +29,9 @@ class CatalogoManager extends Component
     public $costo_unitario = '';
     public $precio_venta = '';
     public int $stock_minimo = 5;
+    public int $stock_inicial = 0;
+    public string $ubicacion = 'ESTANTE';
+    public $fecha_caducidad = '';
     public bool $activo = true;
 
     public function updatingBuscar() { $this->resetPage(); }
@@ -36,11 +40,16 @@ class CatalogoManager extends Component
     public function abrirCrear()
     {
         Gate::authorize('productos.gestionar');
-        $this->reset(['productoId', 'codigo_barras', 'nombre', 'categoria_id', 'proveedor_id', 'costo_unitario', 'precio_venta']);
+        $this->reset([
+            'productoId', 'codigo_barras', 'nombre', 'categoria_id',
+            'proveedor_id', 'costo_unitario', 'precio_venta', 'fecha_caducidad'
+        ]);
         $siguienteNumero = (Producto::max('id') ?? 0) + 1;
         $this->sku = 'SKU-' . str_pad((string) $siguienteNumero, 3, '0', STR_PAD_LEFT);
         $this->presentacion = 'Unidad';
         $this->stock_minimo = 5;
+        $this->stock_inicial = 10;
+        $this->ubicacion = 'ESTANTE';
         $this->activo = true;
         $this->mostrarModal = true;
     }
@@ -48,7 +57,9 @@ class CatalogoManager extends Component
     public function abrirEditar(int $id)
     {
         Gate::authorize('productos.gestionar');
-        $prod = Producto::findOrFail($id);
+        $prod = Producto::with('existencias')->findOrFail($id);
+        $existenciaPrincipal = $prod->existencias->first();
+
         $this->productoId = $prod->id;
         $this->sku = $prod->sku;
         $this->codigo_barras = $prod->codigo_barras ?? '';
@@ -59,7 +70,12 @@ class CatalogoManager extends Component
         $this->costo_unitario = $prod->costo_unitario;
         $this->precio_venta = $prod->precio_venta;
         $this->stock_minimo = $prod->stock_minimo;
-        $this->activo = $prod->activo;
+        $this->stock_inicial = $existenciaPrincipal ? (int) $existenciaPrincipal->cantidad : 0;
+        $this->ubicacion = $existenciaPrincipal ? $existenciaPrincipal->ubicacion : 'ESTANTE';
+        $this->fecha_caducidad = $existenciaPrincipal?->fecha_caducidad
+            ? \Carbon\Carbon::parse($existenciaPrincipal->fecha_caducidad)->format('Y-m-d')
+            : '';
+        $this->activo = (bool) $prod->activo;
         $this->mostrarModal = true;
     }
 
@@ -73,18 +89,21 @@ class CatalogoManager extends Component
         }
 
         $rules = [
-            'sku' => 'required|string|max:40|unique:productos,sku,' . $this->productoId,
-            'codigo_barras' => 'nullable|string|max:50|unique:productos,codigo_barras,' . $this->productoId,
-            'nombre' => 'required|string|max:150',
-            'categoria_id' => 'required|exists:categorias,id',
-            'proveedor_id' => 'nullable|exists:proveedores,id',
-            'presentacion' => 'required|string|max:60',
-            'stock_minimo' => 'required|integer|min:0',
+            'sku' => ['required', 'string', 'max:40', Rule::unique('productos', 'sku')->ignore($this->productoId)],
+            'codigo_barras' => ['nullable', 'string', 'max:50', Rule::unique('productos', 'codigo_barras')->ignore($this->productoId)],
+            'nombre' => ['required', 'string', 'max:150'],
+            'categoria_id' => ['required', 'exists:categorias,id'],
+            'proveedor_id' => ['nullable', 'exists:proveedores,id'],
+            'presentacion' => ['required', 'string', 'max:60'],
+            'stock_minimo' => ['required', 'integer', 'min:0'],
+            'stock_inicial' => ['required', 'integer', 'min:0'],
+            'ubicacion' => ['required', 'in:ESTANTE,BODEGA'],
+            'fecha_caducidad' => ['nullable', 'date'],
         ];
 
         if (Gate::allows('precios.editar')) {
-            $rules['precio_venta'] = 'required|numeric|min:0';
-            $rules['costo_unitario'] = 'nullable|numeric|min:0';
+            $rules['precio_venta'] = ['required', 'numeric', 'min:0'];
+            $rules['costo_unitario'] = ['nullable', 'numeric', 'min:0'];
         }
 
         $this->validate($rules);
@@ -110,16 +129,37 @@ class CatalogoManager extends Component
         $producto = Producto::updateOrCreate(['id' => $this->productoId], $data);
 
         if (!$this->productoId) {
-            Existencia::firstOrCreate(['producto_id' => $producto->id, 'ubicacion' => 'ESTANTE'], ['cantidad' => 0]);
+            Existencia::create([
+                'producto_id' => $producto->id,
+                'ubicacion' => $this->ubicacion,
+                'cantidad' => $this->stock_inicial,
+                'fecha_caducidad' => $this->fecha_caducidad ?: null,
+            ]);
+        } else {
+            $existencia = Existencia::where('producto_id', $producto->id)->first();
+            if ($existencia) {
+                $existencia->update([
+                    'ubicacion' => $this->ubicacion,
+                    'cantidad' => $this->stock_inicial,
+                    'fecha_caducidad' => $this->fecha_caducidad ?: null,
+                ]);
+            } else {
+                Existencia::create([
+                    'producto_id' => $producto->id,
+                    'ubicacion' => $this->ubicacion,
+                    'cantidad' => $this->stock_inicial,
+                    'fecha_caducidad' => $this->fecha_caducidad ?: null,
+                ]);
+            }
         }
 
         $this->mostrarModal = false;
-        session()->flash('mensaje', 'Producto guardado correctamente.');
+        session()->flash('mensaje', 'Producto guardado correctamente con su existencia y fecha de vencimiento.');
     }
 
     public function render()
     {
-        $productos = Producto::with(['categoria', 'existencias'])
+        $productos = Producto::with(['categoria', 'proveedor', 'existencias'])
             ->when($this->buscar, function ($q) {
                 $term = '%' . $this->buscar . '%';
                 $q->where(fn ($sub) => $sub->where('nombre', 'ilike', $term)
