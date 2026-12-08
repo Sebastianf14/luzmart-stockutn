@@ -6,20 +6,14 @@
     </x-slot>
 
     @php
-        use App\Models\Venta;
-        use App\Models\VentaDetalle;
-        use App\Models\Producto;
-        use App\Models\Categoria;
-        use Illuminate\Support\Facades\DB;
-
         // 1. Totales generales y del día
-        $ventasHoy = Venta::whereDate('created_at', today())->get();
+        $ventasHoy = \App\Models\Venta::whereDate('created_at', today())->get();
         $ingresosHoy = (float) $ventasHoy->sum('total');
         $costosHoy = (float) $ventasHoy->sum('costo_total');
         $gananciaHoy = $ingresosHoy - $costosHoy;
         $margenHoy = $ingresosHoy > 0 ? round(($gananciaHoy / $ingresosHoy) * 100, 1) : 0;
 
-        $ventasTotales = Venta::all();
+        $ventasTotales = \App\Models\Venta::all();
         $ingresosAcumulados = (float) $ventasTotales->sum('total');
         $gananciaAcumulada = $ingresosAcumulados - (float) $ventasTotales->sum('costo_total');
         $ticketPromedio = $ventasTotales->count() > 0 ? $ingresosAcumulados / $ventasTotales->count() : 0;
@@ -31,10 +25,10 @@
         $porcTransferencia = $ingresosAcumulados > 0 ? 100 - $porcEfectivo : 0;
 
         // 3. Top 5 productos más vendidos
-        $topProductos = VentaDetalle::select(
+        $topProductos = \App\Models\VentaDetalle::select(
                 'producto_id',
-                DB::raw('SUM(cantidad) as unidades_vendidas'),
-                DB::raw('SUM(subtotal) as total_recaudado')
+                \Illuminate\Support\Facades\DB::raw('SUM(cantidad) as unidades_vendidas'),
+                \Illuminate\Support\Facades\DB::raw('SUM(subtotal) as total_recaudado')
             )
             ->with('producto')
             ->groupBy('producto_id')
@@ -45,7 +39,7 @@
         $maxUnidades = $topProductos->max('unidades_vendidas') ?: 1;
 
         // 4. Distribución de productos y valorización por categoría
-        $categoriasStats = Categoria::with(['productos.existencias'])
+        $categoriasStats = \App\Models\Categoria::with(['productos.existencias'])
             ->where('activo', true)
             ->get()
             ->map(function ($cat) {
@@ -139,7 +133,6 @@
                     </div>
 
                     <div class="space-y-4 my-auto">
-                        <!-- Barra combinada -->
                         <div class="w-full h-5 bg-gray-100 rounded-full overflow-hidden flex">
                             @if ($ingresosAcumulados > 0)
                                 <div style="width: {{ $porcEfectivo }}%; background-color: #0B8F2D;" title="Efectivo"></div>
